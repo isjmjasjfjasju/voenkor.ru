@@ -7,6 +7,16 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <style>
   body { margin:0; background:#ffffff; color:#333; font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+  
+  #lock-screen { position: fixed; top:0; left:0; width:100%; height:100%; background:#11151b; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 9999; }
+  #lock-screen h2 { color: #fff; margin-bottom: 20px; font-weight: 400; }
+  #lock-screen input { padding: 12px; font-size: 18px; border-radius: 6px; border: 1px solid #333; background: #222; color: #fff; outline: none; text-align: center; width: 200px; letter-spacing: 2px; }
+  #lock-screen input:focus { border-color: #007bff; }
+  #lock-screen button { margin-top: 15px; padding: 10px 24px; background: #007bff; color: #fff; border: none; border-radius: 6px; font-size: 16px; cursor: pointer; font-weight: bold; }
+  #lock-screen button:hover { background: #0056b3; }
+  #lock-error { color: #dc3545; margin-top: 15px; font-size: 14px; height: 20px; }
+  
+  #main-content { display: none; }
   #map { height: 60vh; width: 100%; border-bottom: 2px solid #ccc; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th,td { padding:10px 12px; text-align:left; border-bottom:1px solid #ddd; }
@@ -25,30 +35,73 @@
 </style>
 </head>
 <body>
-<div class="top">
-  <h1 style="margin:0; font-size:20px;">GeoStand <span class="badge" id="count">0</span></h1>
-  <div class="btns">
-    <button class="btn btn-update" onclick="load()">Обновить список</button>
-    <button class="btn btn-clear" onclick="clearHistory()">Очистить историю</button>
-  </div>
+
+<div id="lock-screen">
+  <h2>Введите пароль</h2>
+  <input type="password" id="pass" placeholder="••••••" onkeypress="handleKeyPress(event)">
+  <button onclick="checkPass()">Войти</button>
+  <div id="lock-error"></div>
 </div>
-<div id="map"></div>
-<table>
-  <thead>
-    <tr><th>Время</th><th>IP</th><th>Широта</th><th>Долгота</th><th>Точность</th><th>Источник</th><th>User-Agent</th><th>Карта</th></tr>
-  </thead>
-  <tbody id="rows"></tbody>
-</table>
+
+<div id="main-content">
+    <div class="top">
+      <h1 style="margin:0; font-size:20px;">GeoStand <span class="badge" id="count">0</span></h1>
+      <div class="btns">
+        <button class="btn btn-update" onclick="load()">Обновить список</button>
+        <button class="btn btn-clear" onclick="clearHistory()">Очистить историю</button>
+      </div>
+    </div>
+    <div id="map"></div>
+    <table>
+      <thead>
+        <tr><th>Время</th><th>IP</th><th>Широта</th><th>Долгота</th><th>Точность</th><th>Источник</th><th>User-Agent</th><th>Карта</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+</div>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-const map = L.map('map').setView([0, 0], 2);
-// Стандартная светлая карта OpenStreetMap (как на скрине 2), но с зеркала для избежания блокировок
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-}).addTo(map);
+async function checkPass() {
+    const input = document.getElementById('pass').value;
+    try {
+        const res = await fetch('/login', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({password: input})
+        });
+        
+        if (res.ok) {
+            document.getElementById('lock-screen').style.display = 'none';
+            document.getElementById('main-content').style.display = 'block';
+            initMap();
+            load();
+            setInterval(load, 5000);
+        } else {
+            document.getElementById('lock-error').textContent = "Неверный пароль";
+            document.getElementById('pass').value = "";
+        }
+    } catch (e) {
+        document.getElementById('lock-error').textContent = "Ошибка соединения";
+    }
+}
 
+function handleKeyPress(e) {
+    if (e.key === 'Enter') checkPass();
+}
+
+let map;
 let markers = {};
+
+function initMap() {
+    if (!map) {
+        map = L.map('map').setView([0, 0], 2);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap'
+        }).addTo(map);
+    }
+}
 
 async function load() {
     try {
@@ -58,9 +111,7 @@ async function load() {
         const tbody = document.getElementById('rows');
         tbody.innerHTML = '';
         
-        for (let key in markers) {
-            map.removeLayer(markers[key]);
-        }
+        for (let key in markers) map.removeLayer(markers[key]);
         markers = {};
 
         for (const h of data) {
@@ -97,9 +148,6 @@ async function clearHistory() {
     await fetch('/clear', { method: 'POST' });
     load();
 }
-
-load();
-setInterval(load, 5000);
 </script>
 </body>
 </html>
