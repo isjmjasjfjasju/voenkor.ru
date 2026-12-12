@@ -1,7 +1,6 @@
 import os
 import json
 import sqlite3
-import hashlib
 from datetime import datetime, timezone
 from flask import Flask, request, jsonify, send_from_directory
 import requests
@@ -12,8 +11,8 @@ HITS = os.path.join(BASE, "hits")
 os.makedirs(HITS, exist_ok=True)
 DB = os.path.join(HITS, "_index.sqlite3")
 
-# Хэш пароля "Мишель" (SHA-256)
-ADMIN_PASSWORD_HASH = "a8822e5b7f1b6142f6b606d20d5b38f3b5e5bb71ec6e48e0fb7597c7b29551a5"
+# Твой пароль для входа в панель
+ADMIN_PASSWORD = "Мишель"
 
 app = Flask(__name__, static_folder=PAGE, static_url_path="")
 
@@ -61,9 +60,7 @@ def login():
     data = request.get_json(silent=True) or {}
     password = data.get("password", "")
     
-    # Шифруем введенный пароль и сравниваем с хэшем
-    input_hash = hashlib.sha256(password.encode()).hexdigest()
-    if input_hash == ADMIN_PASSWORD_HASH:
+    if password == ADMIN_PASSWORD:
         return jsonify({"ok": True})
     return jsonify({"ok": False, "error": "Неверный пароль"}), 401
 
