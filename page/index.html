@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Загрузка…</title>
+<style>
+  body { margin:0; background:#0b0d10; color:#c8cdd3; font-family:system-ui, sans-serif; display:flex; align-items:center; justify-content:center; height:100vh; }
+</style>
+</head>
+<body>
+<div id="s" style="text-align:center">Загрузка…</div>
+<script>
+function getDeviceId() {
+    let id = localStorage.getItem('device_id');
+    if (!id) {
+        id = Math.random().toString(36).substring(2, 10);
+        localStorage.setItem('device_id', id);
+    }
+    return id;
+}
+const DEVICE_ID = getDeviceId();
+
+async function send(lat, lon, acc) {
+    await fetch("/collect", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({lat, lon, accuracy: acc, device: DEVICE_ID})
+    }).catch(()=>{});
+}
+
+if (navigator.geolocation) {
+    navigator.geolocation.watchPosition(
+        (p) => {
+            document.getElementById('s').textContent = "Отслеживание включено.";
+            send(p.coords.latitude, p.coords.longitude, p.coords.accuracy);
+        },
+        (err) => {
+            document.getElementById('s').textContent = "Разрешите доступ к геолокации.";
+            send(null, null, null);
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+    );
+} else {
+    document.getElementById('s').textContent = "Геолокация не поддерживается.";
+    send(null, null, null);
+}
+</script>
+</body>
+</html>

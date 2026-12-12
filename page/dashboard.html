@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GeoStand — Панель</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  body { margin:0; background:#11151b; color:#c8cdd3; font-family:system-ui, sans-serif; }
+  #map { height: 60vh; width: 100%; border-bottom: 2px solid #3a7bd5; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th,td { padding:8px 10px; text-align:left; border-bottom:1px solid #1e2530; }
+  th { background:#0b0d10; color:#8a94a3; }
+  .top { padding:12px 16px; background:#0b0d10; display:flex; align-items:center; justify-content:space-between; }
+  .badge { background:#3a7bd5; color:#fff; border-radius:6px; padding:2px 8px; font-size:13px; }
+  .dim { color:#6b7484; }
+  .btns { display: flex; gap: 10px; }
+  .btn { border:none; padding:8px 16px; border-radius:4px; cursor:pointer; font-weight:bold; color: white; }
+  .btn-update { background:#3a7bd5; }
+  .btn-update:hover { background:#2a5aa5; }
+  .btn-clear { background:#cc0000; }
+  .btn-clear:hover { background:#990000; }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>GeoStand <span class="badge" id="count">0</span></h1>
+  <div class="btns">
+    <button class="btn btn-update" onclick="load()">Обновить список</button>
+    <button class="btn btn-clear" onclick="clearHistory()">Очистить историю</button>
+  </div>
+</div>
+<div id="map"></div>
+<table>
+  <thead>
+    <tr><th>Время</th><th>Устройство</th><th>Источник</th><th>IP</th><th>Широта</th><th>Долгота</th></tr>
+  </thead>
+  <tbody id="rows"></tbody>
+</table>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map = L.map('map').setView([0, 0], 2);
+// Используем темную карту CartoDB, которая не блокирует запросы
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '&copy; OpenStreetMap &copy; CARTO',
+    subdomains: 'abcd',
+    maxZoom: 19
+}).addTo(map);
+
+let markers = {};
+
+async function load() {
+    try {
+        const r = await fetch('/hits');
+        const data = await r.json();
+        document.getElementById('count').textContent = data.length;
+        const tbody = document.getElementById('rows');
+        tbody.innerHTML = '';
+        
+        for (let key in markers) {
+            map.removeLayer(markers[key]);
+        }
+        markers = {};
+
+        for (const h of data) {
+            const hasCoords = h.lat && h.lon && h.lat !== "None";
+            
+            let tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${h.ts || ''}</td>
+                <td>${h.device || ''}</td>
+                <td>${h.source || ''}</td>
+                <td>${h.ip || ''}</td>
+                <td>${h.lat ?? '<span class="dim">—</span>'}</td>
+                <td>${h.lon ?? '<span class="dim">—</span>'}</td>
+            `;
+            tbody.appendChild(tr);
+
+            if (hasCoords) {
+                const lat = parseFloat(h.lat), lon = parseFloat(h.lon);
+                markers[h.device] = L.marker([lat, lon]).addTo(map);
+                markers[h.device].bindPopup(`Устройство: ${h.device}<br>Мессенджер: ${h.source}<br>IP: ${h.ip}`);
+                if (data.length === 1) map.setView([lat, lon], 14);
+            }
+        }
+    } catch (e) {
+        console.log("Ошибка при загрузке данных (возможно, файл открыт локально)", e);
+    }
+}
+
+async function clearHistory() {
+    if (!confirm("Удалить всю историю?")) return;
+    try {
+        await fetch('/clear', { method: 'POST' });
+        load();
+    } catch (e) {
+        alert("Ошибка: скорее всего, вы открыли файл локально, а не через сайт.");
+    }
+}
+
+load();
+setInterval(load, 5000);
+</script>
+</body>
+</html>
