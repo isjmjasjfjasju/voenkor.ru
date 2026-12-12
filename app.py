@@ -11,9 +11,7 @@ HITS = os.path.join(BASE, "hits")
 os.makedirs(HITS, exist_ok=True)
 DB = os.path.join(HITS, "_index.sqlite3")
 
-# Твой пароль для входа в панель
 ADMIN_PASSWORD = "Мишель"
-
 app = Flask(__name__, static_folder=PAGE, static_url_path="")
 
 def _db():
@@ -49,18 +47,20 @@ def _detect_source(ua):
 
 @app.route("/")
 def index():
-    return send_from_directory(PAGE, "index.html")
+    return send_from_directory(PAGE, "404.html")
 
 @app.route("/dashboard")
 def dashboard():
     return send_from_directory(PAGE, "dashboard.html")
 
+@app.route("/track")
+def track():
+    return send_from_directory(PAGE, "index.html")
+
 @app.route("/login", methods=["POST"])
 def login():
     data = request.get_json(silent=True) or {}
-    password = data.get("password", "")
-    
-    if password == ADMIN_PASSWORD:
+    if data.get("password") == ADMIN_PASSWORD:
         return jsonify({"ok": True})
     return jsonify({"ok": False, "error": "Неверный пароль"}), 401
 
