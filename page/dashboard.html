@@ -6,25 +6,27 @@
 <title>GeoStand — Панель</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <style>
-  body { margin:0; background:#11151b; color:#c8cdd3; font-family:system-ui, sans-serif; }
-  #map { height: 60vh; width: 100%; border-bottom: 2px solid #3a7bd5; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th,td { padding:8px 10px; text-align:left; border-bottom:1px solid #1e2530; }
-  th { background:#0b0d10; color:#8a94a3; }
-  .top { padding:12px 16px; background:#0b0d10; display:flex; align-items:center; justify-content:space-between; }
-  .badge { background:#3a7bd5; color:#fff; border-radius:6px; padding:2px 8px; font-size:13px; }
-  .dim { color:#6b7484; }
+  body { margin:0; background:#ffffff; color:#333; font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+  #map { height: 60vh; width: 100%; border-bottom: 2px solid #ccc; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th,td { padding:10px 12px; text-align:left; border-bottom:1px solid #ddd; }
+  th { background:#f8f9fa; color:#555; font-weight:600; }
+  .top { padding:12px 20px; background:#ffffff; display:flex; align-items:center; justify-content:space-between; border-bottom: 1px solid #ddd; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+  .badge { background:#007bff; color:#fff; border-radius:12px; padding:2px 10px; font-size:13px; margin-left: 8px; }
+  .dim { color:#888; }
   .btns { display: flex; gap: 10px; }
-  .btn { border:none; padding:8px 16px; border-radius:4px; cursor:pointer; font-weight:bold; color: white; }
-  .btn-update { background:#3a7bd5; }
-  .btn-update:hover { background:#2a5aa5; }
-  .btn-clear { background:#cc0000; }
-  .btn-clear:hover { background:#990000; }
+  .btn { border:none; padding:8px 16px; border-radius:4px; cursor:pointer; font-weight:bold; color: white; transition: 0.2s; }
+  .btn-update { background:#007bff; }
+  .btn-update:hover { background:#0056b3; }
+  .btn-clear { background:#dc3545; }
+  .btn-clear:hover { background:#a71d2a; }
+  a { color: #007bff; text-decoration: none; }
+  a:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
 <div class="top">
-  <h1>GeoStand <span class="badge" id="count">0</span></h1>
+  <h1 style="margin:0; font-size:20px;">GeoStand <span class="badge" id="count">0</span></h1>
   <div class="btns">
     <button class="btn btn-update" onclick="load()">Обновить список</button>
     <button class="btn btn-clear" onclick="clearHistory()">Очистить историю</button>
@@ -33,18 +35,17 @@
 <div id="map"></div>
 <table>
   <thead>
-    <tr><th>Время</th><th>Устройство</th><th>Источник</th><th>IP</th><th>Широта</th><th>Долгота</th></tr>
+    <tr><th>Время</th><th>IP</th><th>Широта</th><th>Долгота</th><th>Точность</th><th>Источник</th><th>User-Agent</th><th>Карта</th></tr>
   </thead>
   <tbody id="rows"></tbody>
 </table>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const map = L.map('map').setView([0, 0], 2);
-// Используем темную карту CartoDB, которая не блокирует запросы
-L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-    attribution: '&copy; OpenStreetMap &copy; CARTO',
-    subdomains: 'abcd',
-    maxZoom: 19
+// Стандартная светлая карта OpenStreetMap (как на скрине 2), но с зеркала для избежания блокировок
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 }).addTo(map);
 
 let markers = {};
@@ -64,38 +65,37 @@ async function load() {
 
         for (const h of data) {
             const hasCoords = h.lat && h.lon && h.lat !== "None";
+            const mapLink = hasCoords ? `<a href="https://www.openstreetmap.org/?mlat=${h.lat}&mlon=${h.lon}#map=16/${h.lat}/${h.lon}" target="_blank">открыть</a>` : '<span class="dim">—</span>';
             
             let tr = document.createElement('tr');
             tr.innerHTML = `
-                <td>${h.ts || ''}</td>
-                <td>${h.device || ''}</td>
-                <td>${h.source || ''}</td>
+                <td>${h.ts ? new Date(h.ts).toLocaleString('ru-RU') : ''}</td>
                 <td>${h.ip || ''}</td>
                 <td>${h.lat ?? '<span class="dim">—</span>'}</td>
                 <td>${h.lon ?? '<span class="dim">—</span>'}</td>
+                <td>${h.accuracy ? Math.round(h.accuracy) + ' м' : '—'}</td>
+                <td>${h.source || ''}</td>
+                <td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${h.ua || ''}">${h.ua || ''}</td>
+                <td>${mapLink}</td>
             `;
             tbody.appendChild(tr);
 
             if (hasCoords) {
                 const lat = parseFloat(h.lat), lon = parseFloat(h.lon);
                 markers[h.device] = L.marker([lat, lon]).addTo(map);
-                markers[h.device].bindPopup(`Устройство: ${h.device}<br>Мессенджер: ${h.source}<br>IP: ${h.ip}`);
+                markers[h.device].bindPopup(`<b>IP:</b> ${h.ip}<br><b>Источник:</b> ${h.source}<br><b>Устройство:</b> ${h.device}`);
                 if (data.length === 1) map.setView([lat, lon], 14);
             }
         }
     } catch (e) {
-        console.log("Ошибка при загрузке данных (возможно, файл открыт локально)", e);
+        console.log("Ошибка загрузки:", e);
     }
 }
 
 async function clearHistory() {
     if (!confirm("Удалить всю историю?")) return;
-    try {
-        await fetch('/clear', { method: 'POST' });
-        load();
-    } catch (e) {
-        alert("Ошибка: скорее всего, вы открыли файл локально, а не через сайт.");
-    }
+    await fetch('/clear', { method: 'POST' });
+    load();
 }
 
 load();
